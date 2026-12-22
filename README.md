@@ -51,3 +51,7 @@ writes `dossier.json` via the vendored make.fun library in
 
 Screenshots in `screenshots/` are real renders of the game in headless
 Chromium (`?shot=` demo states), JPEG under the size cap.
+
+[![make.fun bounty](https://make.fun/badge/best-escape-room-game-20261221-1600.svg)](https://make.fun/bounty/best-escape-room-game-20261221-1600)
+[![rank](https://make.fun/badge/best-escape-room-game-20261221-1600/bunana-can/escape-room/rank.svg)](https://make.fun/bounty/best-escape-room-game-20261221-1600)
+[![reward](https://make.fun/badge/best-escape-room-game-20261221-1600/bunana-can/escape-room/reward.svg)](https://make.fun/bounty/best-escape-room-game-20261221-1600)
