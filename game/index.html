@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Midnight Study — an escape-room game</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{background:#0b0e1a;color:#e8e2d0;font-family:Georgia,'Times New Roman',serif;
+       display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;padding:14px}
+  #wrap{width:min(1180px,98vw)}
+  #hud{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:0 2px 8px;flex-wrap:wrap}
+  #hud .title{font-size:20px;letter-spacing:.14em;text-transform:uppercase;color:#d9c48f}
+  #hud .stats{font-size:14px;color:#b9b2a0;display:flex;gap:16px;align-items:center}
+  .hbtn{background:#1c2238;color:#e8e2d0;border:1px solid #4a5170;border-radius:8px;
+        padding:6px 14px;font-family:inherit;font-size:14px;cursor:pointer}
+  .hbtn:hover{background:#28304e;border-color:#d9c48f}
+  #stage{position:relative;border-radius:14px;overflow:hidden;box-shadow:0 24px 70px rgba(0,0,0,.65),0 0 0 1px #39415e}
+  svg.scene{display:block;width:100%;height:auto}
+  .hot{cursor:pointer;fill:transparent;stroke:transparent;stroke-width:2;transition:fill .15s,stroke .15s}
+  .hot:hover,.hot:focus{fill:rgba(255,214,120,.14);stroke:rgba(255,214,120,.75);outline:none}
+  #tip{position:absolute;pointer-events:none;background:rgba(10,12,24,.92);border:1px solid #d9c48f;color:#f2e7c8;
+       padding:4px 10px;border-radius:6px;font-size:13px;letter-spacing:.06em;opacity:0;transition:opacity .12s;white-space:nowrap;z-index:5}
+  #bar{display:flex;gap:12px;margin-top:10px;align-items:stretch;flex-wrap:wrap}
+  #msg{flex:1;min-width:280px;background:#141a2e;border:1px solid #39415e;border-radius:10px;
+       padding:12px 16px;font-size:16px;line-height:1.45;min-height:52px}
+  #msg b{color:#ffd678}
+  #inv{display:flex;gap:8px;align-items:center;background:#141a2e;border:1px solid #39415e;border-radius:10px;padding:8px 12px}
+  #inv .lbl{font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:#8f97b5;margin-right:2px}
+  .slot{width:52px;height:52px;border:1px dashed #4a5170;border-radius:8px;display:flex;flex-direction:column;
+        align-items:center;justify-content:center;font-size:9px;color:#b9b2a0;gap:2px;background:#0f1425}
+  .slot.full{border-style:solid;border-color:#d9c48f;cursor:pointer;color:#f2e7c8}
+  .slot.full:hover{background:#1c2238}
+  .slot svg{width:26px;height:26px}
+  .overlay{position:absolute;inset:0;display:none;align-items:center;justify-content:center;z-index:10;
+           background:rgba(6,8,18,.72);backdrop-filter:blur(2px)}
+  .overlay.open{display:flex}
+  .card{background:linear-gradient(160deg,#232a47,#141a2e);border:1px solid #d9c48f;border-radius:16px;
+        padding:30px 38px;max-width:min(560px,92%);text-align:center;box-shadow:0 30px 80px rgba(0,0,0,.7)}
+  .card h1{font-size:40px;letter-spacing:.1em;color:#f2e7c8;font-weight:normal}
+  .card h2{font-size:26px;letter-spacing:.08em;color:#f2e7c8;font-weight:normal;margin-bottom:12px}
+  .card p{font-size:16px;line-height:1.6;color:#cfc8b2;margin:12px 0}
+  .card .moon{font-size:15px;color:#d9c48f;letter-spacing:.3em;text-transform:uppercase}
+  .bigbtn{background:linear-gradient(180deg,#e8c97a,#c9a24d);color:#241a05;border:none;border-radius:10px;
+          padding:13px 34px;font-family:inherit;font-size:18px;letter-spacing:.08em;cursor:pointer;margin-top:14px}
+  .bigbtn:hover{filter:brightness(1.08)}
+  .ghostbtn{background:transparent;color:#b9b2a0;border:1px solid #4a5170;border-radius:10px;
+            padding:10px 22px;font-family:inherit;font-size:15px;cursor:pointer;margin-top:14px;margin-left:8px}
+  .ghostbtn:hover{border-color:#d9c48f;color:#f2e7c8}
+  .paper{background:linear-gradient(170deg,#f4ecd4,#e6d9b8);color:#3a2f1a;border-radius:4px;
+         padding:26px 30px;text-align:left;font-style:italic;box-shadow:0 18px 50px rgba(0,0,0,.6);
+         max-width:min(520px,92%);transform:rotate(-.6deg)}
+  .paper p{color:#3a2f1a;font-size:17px}
+  .paper .sig{text-align:right;margin-top:14px}
+  .dots{display:flex;gap:12px;justify-content:center;margin:16px 0 6px}
+  .dots span{width:26px;height:26px;border-radius:50%;border:2px solid rgba(0,0,0,.35)}
+  #pad{display:grid;grid-template-columns:repeat(3,64px);gap:10px;justify-content:center;margin:16px 0}
+  #pad button{height:56px;font-size:22px;font-family:inherit;background:#1c2238;color:#f2e7c8;
+              border:1px solid #4a5170;border-radius:10px;cursor:pointer}
+  #pad button:hover{border-color:#d9c48f;background:#28304e}
+  #codedisp{font-size:34px;letter-spacing:.5em;color:#ffd678;min-height:44px;font-family:'Courier New',monospace}
+  #shelfbooks{display:flex;gap:10px;justify-content:center;align-items:flex-end;margin:20px 0 8px;min-height:170px}
+  .bk{width:56px;border-radius:5px 5px 2px 2px;cursor:pointer;border:1px solid rgba(0,0,0,.5);
+      display:flex;align-items:center;justify-content:center;transition:transform .18s;position:relative}
+  .bk:hover{transform:translateY(-8px)}
+  .bk span{writing-mode:vertical-rl;font-size:13px;letter-spacing:.12em;color:rgba(255,255,255,.92);
+           text-shadow:0 1px 2px rgba(0,0,0,.6);padding:10px 0}
+  .bk.pulled{transform:translateY(-26px);box-shadow:0 0 22px rgba(255,214,120,.55)}
+  .shake{animation:shk .4s}
+  @keyframes shk{0%,100%{transform:translateX(0)}25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
+  #stars{font-size:40px;color:#ffd678;letter-spacing:.2em;margin:8px 0}
+  .foot{font-size:12.5px;color:#7c84a3;margin-top:10px;text-align:center;letter-spacing:.04em}
+  #test-result{display:none}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="hud">
+    <div class="title">☾ The Midnight Study</div>
+    <div class="stats">
+      <span>⏱ <span id="clock">00:00</span></span>
+      <span>Moves <span id="moves">0</span></span>
+      <span>Moon coins <span id="coins">0</span>/3</span>
+      <button class="hbtn" id="hintbtn">Hint (H)</button>
+      <button class="hbtn" id="mutebtn">Sound: on (M)</button>
+      <button class="hbtn" id="restartbtn">Restart</button>
+    </div>
+  </div>
+
+  <div id="stage">
+    <svg class="scene" viewBox="0 0 1280 720" role="img" aria-label="A moonlit study: window, desk with lamp, painting, clock, bookshelf and a locked door">
+      <defs>
+        <linearGradient id="wall" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#2b3358"/><stop offset=".62" stop-color="#232a47"/><stop offset="1" stop-color="#1a2038"/>
+        </linearGradient>
+        <linearGradient id="floor" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#4a3524"/><stop offset="1" stop-color="#2c1e13"/>
+        </linearGradient>
+        <radialGradient id="lampglow" cx=".5" cy=".5" r=".5">
+          <stop offset="0" stop-color="#ffd98a" stop-opacity=".85"/><stop offset="1" stop-color="#ffd98a" stop-opacity="0"/>
+        </radialGradient>
+        <radialGradient id="moonglow" cx=".5" cy=".5" r=".5">
+          <stop offset="0" stop-color="#cfe0ff" stop-opacity=".5"/><stop offset="1" stop-color="#cfe0ff" stop-opacity="0"/>
+        </radialGradient>
+        <linearGradient id="beam" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#bcd2ff" stop-opacity=".30"/><stop offset="1" stop-color="#bcd2ff" stop-opacity="0"/>
+        </linearGradient>
+        <linearGradient id="wood" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#6b4a2c"/><stop offset="1" stop-color="#4a3018"/>
+        </linearGradient>
+        <linearGradient id="doorw" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stop-color="#5a3d22"/><stop offset=".5" stop-color="#6e4c2a"/><stop offset="1" stop-color="#4a3018"/>
+        </linearGradient>
+      </defs>
+
+      <rect width="1280" height="560" fill="url(#wall)"/>
+      <rect y="520" width="1280" height="42" fill="#171d33"/>
+      <rect y="556" width="1280" height="164" fill="url(#floor)"/>
+      <g stroke="#1e130a" stroke-width="2" opacity=".55">
+        <path d="M0 596 H1280 M0 640 H1280 M0 688 H1280"/>
+        <path d="M180 556 L120 720 M470 556 L450 720 M760 556 L790 720 M1040 556 L1120 720"/>
+      </g>
+      <!-- rug -->
+      <g>
+        <polygon points="330,720 470,596 900,596 1050,720" fill="#5e2436"/>
+        <polygon points="375,720 495,616 875,616 995,720" fill="none" stroke="#c9a24d" stroke-width="3" opacity=".8"/>
+        <polygon points="430,720 525,634 845,634 940,720" fill="none" stroke="#8a3a52" stroke-width="2"/>
+      </g>
+
+      <!-- window -->
+      <g id="windowArt">
+        <rect x="70" y="70" width="230" height="340" rx="110" fill="#0d1531" stroke="#3a2c18" stroke-width="14"/>
+        <circle cx="215" cy="150" r="86" fill="url(#moonglow)"/>
+        <circle cx="215" cy="150" r="34" fill="#f4ecd4"/>
+        <circle cx="202" cy="140" r="7" fill="#ddd2b2"/><circle cx="228" cy="162" r="5" fill="#ddd2b2"/>
+        <g fill="#e8efff">
+          <circle cx="120" cy="120" r="2.4"/><circle cx="160" cy="210" r="1.8"/><circle cx="110" cy="300" r="2.2"/>
+          <circle cx="255" cy="260" r="1.8"/><circle cx="190" cy="330" r="2.2"/><circle cx="140" cy="370" r="1.6"/>
+          <circle cx="265" cy="110" r="2"/><circle cx="95" cy="200" r="1.6"/>
+        </g>
+        <path d="M185 78 V402 M78 240 H292" stroke="#3a2c18" stroke-width="9"/>
+        <path d="M52 60 q40 190 6 372 l44 0 q26-190-6-372 Z" fill="#4a1f33" opacity=".94"/>
+        <path d="M318 60 q-40 190-6 372 l-44 0 q-26-190 6-372 Z" fill="#4a1f33" opacity=".94"/>
+        <rect x="58" y="404" width="254" height="16" rx="4" fill="#4a3018"/>
+      </g>
+      <polygon points="120,410 300,410 620,720 300,720" fill="url(#beam)"/>
+
+      <!-- clock 11:47 -->
+      <g id="clockArt">
+        <circle cx="640" cy="118" r="58" fill="#171d33" stroke="#c9a24d" stroke-width="6"/>
+        <circle cx="640" cy="118" r="47" fill="#efe6cc"/>
+        <g stroke="#3a2f1a" stroke-width="3">
+          <path d="M640 76 v9 M640 151 v9 M598 118 h9 M673 118 h9"/>
+        </g>
+        <path d="M640 118 L637 87" stroke="#241a05" stroke-width="6" stroke-linecap="round"/>
+        <path d="M640 118 L601 110" stroke="#241a05" stroke-width="4" stroke-linecap="round"/>
+        <circle cx="640" cy="118" r="5" fill="#8a2f3a"/>
+      </g>
+
+      <!-- painting / safe -->
+      <g id="safeArt" style="display:none">
+        <rect x="512" y="216" width="256" height="196" rx="10" fill="#39415e" stroke="#141a2e" stroke-width="6"/>
+        <rect x="532" y="236" width="216" height="156" rx="8" fill="#2b3358" stroke="#8f97b5" stroke-width="3"/>
+        <circle cx="640" cy="314" r="42" fill="none" stroke="#c9a24d" stroke-width="7"/>
+        <g stroke="#c9a24d" stroke-width="5"><path d="M640 278 v-14 M640 350 v14 M604 314 h-14 M676 314 h14"/></g>
+        <circle cx="640" cy="314" r="9" fill="#c9a24d"/>
+        <rect x="716" y="296" width="16" height="36" rx="6" fill="#8f97b5"/>
+      </g>
+      <g id="paintingArt">
+        <rect x="500" y="204" width="280" height="220" rx="6" fill="#8a6a2f"/>
+        <rect x="514" y="218" width="252" height="192" fill="#16224a"/>
+        <circle cx="700" cy="262" r="24" fill="#f4ecd4"/>
+        <path d="M514 410 L600 300 L668 368 L716 316 L766 410 Z" fill="#1e3a34"/>
+        <path d="M514 410 L576 340 L640 410 Z" fill="#14291f"/>
+        <g fill="#e8efff"><circle cx="556" cy="252" r="2"/><circle cx="620" cy="238" r="1.7"/><circle cx="580" cy="292" r="1.5"/></g>
+        <path d="M514 386 q60-16 126 0 t126 0 v24 h-252 Z" fill="#274b6e" opacity=".85"/>
+      </g>
+
+      <!-- desk -->
+      <g id="deskArt">
+        <ellipse cx="430" cy="470" rx="190" ry="120" fill="url(#lampglow)" id="lampHalo"/>
+        <rect x="272" y="470" width="330" height="22" rx="5" fill="url(#wood)"/>
+        <rect x="292" y="492" width="26" height="118" fill="#3d2812"/>
+        <rect x="556" y="492" width="26" height="118" fill="#3d2812"/>
+        <rect x="452" y="492" width="130" height="74" rx="5" fill="#54381c" stroke="#2c1e0e" stroke-width="3"/>
+        <rect x="464" y="504" width="106" height="50" rx="4" fill="none" stroke="#2c1e0e" stroke-width="2"/>
+        <circle cx="517" cy="529" r="7" fill="#c9a24d"/>
+        <g id="drawerOpenArt" style="display:none">
+          <rect x="452" y="492" width="130" height="74" rx="5" fill="#241708"/>
+          <rect x="470" y="506" width="94" height="44" rx="3" fill="#e6d9b8" transform="rotate(-3 517 528)"/>
+        </g>
+        <!-- lamp -->
+        <path d="M352 470 v-86" stroke="#2c2c34" stroke-width="8"/>
+        <path d="M316 384 h72 l-14-46 h-44 Z" fill="#2e6e5e"/>
+        <ellipse cx="352" cy="386" rx="30" ry="7" fill="#ffd98a"/>
+        <ellipse cx="352" cy="472" rx="34" ry="7" fill="#2c2c34"/>
+        <!-- letter + books + cup -->
+        <g id="letterArt"><rect x="398" y="446" width="86" height="26" rx="2" fill="#f4ecd4" transform="rotate(-4 441 459)"/>
+          <path d="M406 454 h66 M406 462 h52" stroke="#b9a97e" stroke-width="2.4" transform="rotate(-4 441 459)"/></g>
+        <rect x="540" y="438" width="52" height="14" fill="#7a2434"/><rect x="546" y="424" width="44" height="14" fill="#274b6e"/>
+        <path d="M508 448 h22 v20 h-22 Z" fill="#d9d2c0"/><path d="M530 452 q14 5 0 12" fill="none" stroke="#d9d2c0" stroke-width="3"/>
+      </g>
+
+      <!-- plant -->
+      <g id="plantArt">
+        <path d="M120 610 h84 l-12 78 h-60 Z" fill="#7a3b2a"/>
+        <g stroke="#2e6e4e" stroke-width="7" fill="none" stroke-linecap="round">
+          <path d="M162 612 q-44-70-70-78 M162 612 q-8-86 14-118 M162 612 q40-66 74-72 M162 612 q-34-46-58-44 M162 612 q30-40 54-36"/>
+        </g>
+        <g fill="#3d8a5f"><ellipse cx="90" cy="532" rx="17" ry="9" transform="rotate(-38 90 532)"/>
+          <ellipse cx="178" cy="492" rx="17" ry="9" transform="rotate(-72 178 492)"/>
+          <ellipse cx="238" cy="538" rx="17" ry="9" transform="rotate(34 238 538)"/></g>
+      </g>
+
+      <!-- bookshelf -->
+      <g id="shelfArt">
+        <rect x="826" y="120" width="252" height="492" rx="8" fill="#3d2812"/>
+        <rect x="842" y="136" width="220" height="460" fill="#2a1a0a"/>
+        <g id="shelfBooks"></g>
+        <g fill="#54381c"><rect x="842" y="252" width="220" height="12"/><rect x="842" y="368" width="220" height="12"/>
+          <rect x="842" y="484" width="220" height="12"/></g>
+        <circle cx="952" cy="330" r="26" fill="#274b6e"/><path d="M928 318 q24-12 48 0 M930 344 q22 10 44 0" stroke="#7fa8c9" stroke-width="3" fill="none"/>
+        <path d="M952 356 v18 M928 374 h48" stroke="#c9a24d" stroke-width="5"/>
+      </g>
+
+      <!-- door -->
+      <g id="doorArt">
+        <rect x="1112" y="96" width="140" height="516" rx="6" fill="url(#doorw)" stroke="#2c1e0e" stroke-width="6"/>
+        <rect x="1132" y="126" width="100" height="180" rx="4" fill="none" stroke="#2c1e0e" stroke-width="4"/>
+        <rect x="1132" y="336" width="100" height="180" rx="4" fill="none" stroke="#2c1e0e" stroke-width="4"/>
+        <circle cx="1142" cy="362" r="11" fill="#c9a24d"/>
+        <circle cx="1142" cy="388" r="7" fill="#241a05"/><path d="M1142 388 l-4 16 h8 Z" fill="#241a05"/>
+        <rect x="1112" y="596" width="140" height="16" fill="#ffd98a" opacity=".35"/>
+      </g>
+      <g id="doorOpenArt" style="display:none">
+        <rect x="1112" y="96" width="140" height="516" fill="#ffe9b0"/>
+        <polygon points="1112,612 1252,612 1280,720 1040,720" fill="#ffd98a" opacity=".4"/>
+      </g>
+
+      <!-- moon coins (optional collectibles) -->
+      <g id="coin1"><circle cx="272" cy="398" r="10" fill="#ffd678" stroke="#c9a24d" stroke-width="3"/><path d="M276 390 a9 9 0 1 0 0 16 a7 7 0 1 1 0-16" fill="#c9a24d"/></g>
+      <g id="coin2"><circle cx="150" cy="646" r="10" fill="#ffd678" stroke="#c9a24d" stroke-width="3"/><path d="M154 638 a9 9 0 1 0 0 16 a7 7 0 1 1 0-16" fill="#c9a24d"/></g>
+      <g id="coin3"><circle cx="952" cy="566" r="10" fill="#ffd678" stroke="#c9a24d" stroke-width="3"/><path d="M956 558 a9 9 0 1 0 0 16 a7 7 0 1 1 0-16" fill="#c9a24d"/></g>
+
+      <g id="dust"></g>
+
+      <!-- hotspots -->
+      <g id="hots">
+        <rect class="hot" data-act="window" data-label="Window" x="60" y="60" width="250" height="356" rx="100" tabindex="0"/>
+        <circle class="hot" data-act="clock" data-label="Stopped clock" cx="640" cy="118" r="62" tabindex="0"/>
+        <rect class="hot" data-act="painting" data-label="Painting" x="500" y="204" width="280" height="220" rx="8" tabindex="0"/>
+        <rect class="hot" data-act="letter" data-label="Letter on the desk" x="392" y="436" width="100" height="40" rx="6" tabindex="0"/>
+        <rect class="hot" data-act="drawer" data-label="Desk drawer" x="446" y="486" width="142" height="86" rx="8" tabindex="0"/>
+        <rect class="hot" data-act="lamp" data-label="Desk lamp" x="306" y="330" width="92" height="146" rx="10" tabindex="0"/>
+        <rect class="hot" data-act="plant" data-label="Plant" x="72" y="486" width="180" height="206" rx="12" tabindex="0"/>
+        <rect class="hot" data-act="shelf" data-label="Bookshelf" x="826" y="120" width="252" height="492" rx="10" tabindex="0"/>
+        <rect class="hot" data-act="door" data-label="Locked door" x="1106" y="90" width="152" height="528" rx="8" tabindex="0"/>
+        <circle class="hot" data-act="coin1" data-label="Something glints" cx="272" cy="398" r="18" tabindex="0"/>
+        <circle class="hot" data-act="coin2" data-label="Something glints" cx="150" cy="646" r="18" tabindex="0"/>
+        <circle class="hot" data-act="coin3" data-label="Something glints" cx="952" cy="566" r="18" tabindex="0"/>
+      </g>
+    </svg>
+    <div id="tip"></div>
+
+    <div class="overlay" id="ov-title">
+      <div class="card">
+        <div class="moon">☾ &nbsp;an escape-room game&nbsp; ☽</div>
+        <h1>The Midnight Study</h1>
+        <p>You wake at a stranger's desk. The door is locked, the clock has
+           stopped, and moonlight is the only way out. Read the letter, follow
+           the clues, and find the iron key before dawn.</p>
+        <p style="font-size:14px;color:#8f97b5">Click to examine · H for a hint · Esc to close · find 3 hidden moon coins</p>
+        <button class="bigbtn" id="startbtn">Begin — Enter</button>
+      </div>
+    </div>
+
+    <div class="overlay" id="ov-letter">
+      <div>
+        <div class="paper">
+          <p>My dearest,</p>
+          <p style="margin-top:10px">If you are reading this, I have already gone — and locked
+             you in, for your own good. <b>Time froze the moment I left.</b>
+             What hides behind the mountains remembers that hour.</p>
+          <p style="margin-top:10px">The brass opens the desk. The desk remembers the shelf.
+             The shelf keeps the way out.</p>
+          <p class="sig">— E.</p>
+        </div>
+        <div style="text-align:center"><button class="ghostbtn" data-close>Put it down (Esc)</button></div>
+      </div>
+    </div>
+
+    <div class="overlay" id="ov-safe">
+      <div class="card" id="safecard">
+        <h2>Wall safe</h2>
+        <p>A four-digit code. The dial is worn smooth — someone opened this often.</p>
+        <div id="codedisp">····</div>
+        <div id="pad"></div>
+        <button class="ghostbtn" data-close>Step back (Esc)</button>
+      </div>
+    </div>
+
+    <div class="overlay" id="ov-page">
+      <div>
+        <div class="paper">
+          <p style="font-style:normal;letter-spacing:.1em;text-align:center">— torn from a reading journal —</p>
+          <p style="margin-top:12px;text-align:center">“Pull them in the order of the harbour lights
+             at dusk, and the shelf will give up its secret.”</p>
+          <div class="dots">
+            <span style="background:#a12338"></span><span style="background:#d9a441"></span>
+            <span style="background:#1f7a72"></span><span style="background:#6a4a9e"></span>
+          </div>
+          <p style="text-align:center;font-size:14px">crimson · gold · teal · violet</p>
+        </div>
+        <div style="text-align:center"><button class="ghostbtn" data-close>Fold it away (Esc)</button></div>
+      </div>
+    </div>
+
+    <div class="overlay" id="ov-shelf">
+      <div class="card" style="max-width:min(680px,94%)">
+        <h2>The bookshelf</h2>
+        <p id="shelfmsg">Four cloth-bound volumes stand a little proud of the rest. They look… pullable.</p>
+        <div id="shelfbooks"></div>
+        <button class="ghostbtn" data-close>Step back (Esc)</button>
+      </div>
+    </div>
+
+    <div class="overlay" id="ov-win">
+      <div class="card">
+        <div class="moon">☀ &nbsp;dawn breaks&nbsp; ☀</div>
+        <h1>You escaped!</h1>
+        <div id="stars">★★★</div>
+        <p id="winstats"></p>
+        <p id="winline"></p>
+        <button class="bigbtn" id="againbtn">Play again</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="bar">
+    <div id="msg">The study is quiet. Somewhere, a key is waiting.</div>
+    <div id="inv"><span class="lbl">Satchel</span>
+      <div class="slot" id="slot-brass"></div>
+      <div class="slot" id="slot-page"></div>
+      <div class="slot" id="slot-iron"></div>
+    </div>
+  </div>
+  <div class="foot">A single-file, offline escape room — mouse or Tab + Enter to examine, H hint, M mute, Esc close.</div>
+  <div id="test-result"></div>
+</div>
+
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const S={started:false,won:false,letter:false,paintingMoved:false,safeOpen:false,brass:false,
+         drawerOpen:false,page:false,shelfOpen:false,iron:false,coins:new Set(),moves:0,hints:0,
+         t0:0,elapsed:0,muted:false,code:'',pullSeq:[]};
+const BOOK_ORDER=['crimson','gold','teal','violet'];
+const BOOKS=[
+ {id:'teal',   title:'TIDES',   color:'#1f7a72',h:158},
+ {id:'crimson',title:'EMBER',   color:'#a12338',h:170},
+ {id:'violet', title:'NOCTURNE',color:'#6a4a9e',h:150},
+ {id:'gold',   title:'HARVEST', color:'#d9a441',h:164},
+ {id:'grey',   title:'LEDGERS', color:'#5a6070',h:146},
+];
+let AC=null;
+function tone(f,d,type,g){ if(S.muted) return;
+  try{ AC=AC||new (window.AudioContext||window.webkitAudioContext)();
+    const o=AC.createOscillator(),gn=AC.createGain(); o.type=type||'sine'; o.frequency.value=f;
+    gn.gain.setValueAtTime(g||.08,AC.currentTime); gn.gain.exponentialRampToValueAtTime(.0001,AC.currentTime+d);
+    o.connect(gn).connect(AC.destination); o.start(); o.stop(AC.currentTime+d);
+  }catch(e){}
+}
+const sClick=()=>tone(620,.07,'triangle',.05);
+const sGood =()=>{tone(659,.16,'sine',.09);setTimeout(()=>tone(988,.24,'sine',.09),120);};
+const sBad  =()=>tone(160,.22,'sawtooth',.05);
+const sCoin =()=>{tone(1319,.12,'sine',.08);setTimeout(()=>tone(1760,.2,'sine',.08),90);};
+function msg(html){ $('msg').innerHTML=html; }
+function bump(){ S.moves++; $('moves').textContent=S.moves; }
+function fmt(s){ return String(Math.floor(s/60)).padStart(2,'0')+':'+String(Math.floor(s%60)).padStart(2,'0'); }
+setInterval(()=>{ if(S.started&&!S.won){ S.elapsed=(Date.now()-S.t0)/1000; $('clock').textContent=fmt(S.elapsed);} },250);
+
+/* decorative shelf books + dust */
+(function(){
+  const cols=['#7a2434','#274b6e','#2e6e5e','#8a6a2f','#4a3a6e','#6e3a24','#33506e','#5e2436'];
+  let seed=7; const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647;};
+  let out='';
+  [140,256,372].forEach(y=>{ let x=850;
+    while(x<1046){ const w=16+rnd()*16,h=78+rnd()*26;
+      out+='<rect x="'+x+'" y="'+(y+104-h)+'" width="'+w+'" height="'+h+'" rx="2" fill="'+cols[(rnd()*cols.length)|0]+'"/>';
+      x+=w+3; }});
+  let x=850; while(x<1046){ const w=16+rnd()*16,h=66+rnd()*22;
+    out+='<rect x="'+x+'" y="'+(488+100-h)+'" width="'+w+'" height="'+h+'" rx="2" fill="'+cols[(rnd()*cols.length)|0]+'"/>'; x+=w+3; }
+  $('shelfBooks').innerHTML=out;
+  let dust=''; for(let i=0;i<26;i++){ const cx=140+rnd()*900,cy=90+rnd()*520;
+    dust+='<circle cx="'+cx+'" cy="'+cy+'" r="'+(1+rnd()*1.6)+'" fill="#ffe9b0" opacity="'+(.12+rnd()*.3)+'"/>'; }
+  $('dust').innerHTML=dust;
+})();
+
+const keySVG=c=>'<svg viewBox="0 0 24 24" fill="none" stroke="'+c+'" stroke-width="2.2"><circle cx="7" cy="7" r="4.5"/><path d="M10.2 10.2 L20 20 M16.5 16.5 l3.4-1 M14 14 l3-1"/></svg>';
+function renderInv(){
+  const set=(id,has,icon,label)=>{ const el=$(id);
+    el.className='slot'+(has?' full':''); el.innerHTML=has?icon+'<span>'+label+'</span>':'<span>empty</span>'; };
+  set('slot-brass',S.brass,keySVG('#e8c97a'),'brass key');
+  set('slot-page',S.page,'<svg viewBox="0 0 24 24" fill="#e6d9b8"><path d="M6 3 h9 l4 4 v14 H6 Z"/><path d="M9 10 h7 M9 14 h7" stroke="#8a7a52" stroke-width="1.6"/></svg>','torn page');
+  set('slot-iron',S.iron,keySVG('#c8cede'),'iron key');
+  $('coins').textContent=S.coins.size;
+}
+function openOv(id){ document.querySelectorAll('.overlay').forEach(o=>o.classList.remove('open'));
+  if(id) $(id).classList.add('open'); }
+document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',()=>{sClick();openOv(null);}));
+
+/* safe keypad */
+(function(){ const pad=$('pad');
+  ['1','2','3','4','5','6','7','8','9','⌫','0','↵'].forEach(k=>{
+    const b=document.createElement('button'); b.textContent=k; b.dataset.k=k;
+    b.addEventListener('click',()=>padKey(k)); pad.appendChild(b); });
+})();
+function padKey(k){
+  if(k==='⌫'){ S.code=S.code.slice(0,-1); sClick(); }
+  else if(k==='↵'){ tryCode(); return; }
+  else if(S.code.length<4){ S.code+=k; tone(440+Number(k)*36,.08,'triangle',.06); }
+  $('codedisp').textContent=(S.code+'····').slice(0,4);
+  if(S.code.length===4) tryCode();
+}
+function tryCode(){
+  if(S.code==='1147'){
+    S.safeOpen=true; S.brass=true; S.code=''; $('codedisp').textContent='····';
+    openOv(null); sGood(); renderInv();
+    msg('The safe clicks open. Inside: a <b>brass key</b>, still warm from someone\'s pocket. You take it.');
+  } else {
+    sBad(); $('safecard').classList.remove('shake'); void $('safecard').offsetWidth;
+    $('safecard').classList.add('shake'); S.code=''; $('codedisp').textContent='····';
+    msg('The safe buzzes, unimpressed. Four digits… what hour mattered here?');
+  }
+}
+
+/* bookshelf close-up */
+(function(){ const box=$('shelfbooks');
+  BOOKS.forEach(bk=>{ const d=document.createElement('div');
+    d.className='bk'; d.id='bk-'+bk.id; d.style.background='linear-gradient(180deg,'+bk.color+','+bk.color+'cc)';
+    d.style.height=bk.h+'px'; d.innerHTML='<span>'+bk.title+'</span>';
+    d.title=bk.id+' book'; d.addEventListener('click',()=>pullBook(bk.id)); box.appendChild(d); });
+})();
+function pullBook(id){
+  if(S.shelfOpen){ msg('The secret compartment stands open and empty.'); return; }
+  bump(); const el=$('bk-'+id);
+  if(!BOOK_ORDER.includes(id)){ sBad(); $('shelfmsg').textContent='The grey ledgers are just ledgers. Dust, mostly.';
+    S.pullSeq=[]; document.querySelectorAll('.bk').forEach(b=>b.classList.remove('pulled')); return; }
+  if(id===BOOK_ORDER[S.pullSeq.length]){
+    S.pullSeq.push(id); el.classList.add('pulled'); tone(330+S.pullSeq.length*90,.14,'triangle',.08);
+    $('shelfmsg').textContent='A soft click behind the shelf… ('+S.pullSeq.length+' of 4)';
+    if(S.pullSeq.length===4){
+      S.shelfOpen=true; S.iron=true; sGood(); renderInv();
+      $('shelfmsg').innerHTML='A compartment springs open — inside lies a heavy <b>iron key</b>. You take it.';
+      msg('Behind the books: a hidden compartment, and in it a heavy <b>iron key</b>. The door, at last.');
+    }
+  } else {
+    sBad(); S.pullSeq=[]; document.querySelectorAll('.bk').forEach(b=>b.classList.remove('pulled'));
+    $('shelfmsg').textContent='Something resets with a dull clunk. Wrong order — the mechanism forgets.';
+  }
+}
+
+function coin(id,label){
+  if(S.coins.has(id)){ msg('Only a clean circle in the dust where the coin sat.'); return; }
+  S.coins.add(id); $(id).style.display='none'; sCoin(); renderInv();
+  msg('A <b>moon coin</b> '+label+' ('+S.coins.size+' of 3). E. collected these, once.');
+}
+
+const actions={
+  window(){ msg('The moon is high and indifferent. The window is painted shut — <b>no way out here</b>.'); },
+  clock(){ msg('The clock stopped at <b>11:47</b>. The second hand trembles, but time refuses to move on.'); },
+  lamp(){ msg('The lamp hums a warm, steady note. Under its light, everything looks almost ordinary.'); },
+  plant(){ msg('A very healthy plant. Someone watered it recently — someone who planned to come back.'); },
+  letter(){ S.letter=true; openOv('ov-letter'); },
+  painting(){
+    if(!S.paintingMoved){ S.paintingMoved=true;
+      $('paintingArt').style.transform='translateX(-190px)'; $('paintingArt').style.transition='transform .8s';
+      $('safeArt').style.display=''; sGood();
+      msg('The painting swings aside on a hidden hinge — a <b>wall safe</b>! Four digits stand between you and whatever E. left behind.');
+    } else if(!S.safeOpen){ openOv('ov-safe'); }
+    else msg('The safe stands open and empty. The brass key was its only secret.');
+  },
+  drawer(){
+    if(S.drawerOpen){ if(!S.page){} msg('The drawer holds ink, string, and the ghost of a torn page.'); return; }
+    if(!S.brass){ sBad(); msg('Locked. The keyhole is small and <b>brass-coloured</b>, as if hinting at its other half.'); return; }
+    S.drawerOpen=true; S.page=true; $('drawerOpenArt').style.display=''; sGood(); renderInv();
+    msg('The brass key turns. Inside the drawer: a <b>torn page</b> from a reading journal. Click it in your satchel to read.');
+  },
+  shelf(){
+    if(S.shelfOpen){ msg('The compartment behind the books is empty now. The iron key is yours.'); return; }
+    openOv('ov-shelf');
+    $('shelfmsg').textContent=S.page
+      ? 'Four cloth-bound volumes stand proud of the rest — crimson, gold, teal, violet among them.'
+      : 'Hundreds of books. Four cloth-bound volumes stand a little proud of the rest. They look… pullable.';
+  },
+  door(){
+    if(S.won) return;
+    if(!S.iron){ sBad(); msg('Locked fast. The keyhole is large and dark — it wants a <b>heavy iron key</b>.'); return; }
+    win();
+  },
+  coin1(){ coin('coin1','glints on the windowsill'); },
+  coin2(){ coin('coin2','hides in the plant pot'); },
+  coin3(){ coin('coin3','rests on the bottom shelf'); },
+};
+document.querySelectorAll('.hot').forEach(h=>{
+  const go=()=>{ if(!S.started||S.won) return; bump(); sClick(); actions[h.dataset.act](); };
+  h.addEventListener('click',go);
+  h.addEventListener('keydown',e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); go(); }});
+  h.addEventListener('mouseenter',e=>{ const t=$('tip'); t.textContent=h.dataset.label; t.style.opacity=1; });
+  h.addEventListener('mousemove',e=>{ const r=$('stage').getBoundingClientRect(),t=$('tip');
+    t.style.left=(e.clientX-r.left+14)+'px'; t.style.top=(e.clientY-r.top+14)+'px'; });
+  h.addEventListener('mouseleave',()=>{ $('tip').style.opacity=0; });
+});
+$('slot-page').addEventListener('click',()=>{ if(S.page){ sClick(); openOv('ov-page'); }});
+$('slot-brass').addEventListener('click',()=>{ if(S.brass) msg('A small <b>brass key</b>. It smells faintly of cedar — a desk drawer, perhaps.'); });
+$('slot-iron').addEventListener('click',()=>{ if(S.iron) msg('A heavy <b>iron key</b>. There is exactly one lock in this room it could belong to.'); });
+
+function hint(){
+  if(!S.started||S.won) return; S.hints++; sClick();
+  let h;
+  if(!S.letter) h='Start with the <b>letter on the desk</b>. E. left it for you.';
+  else if(!S.paintingMoved) h='“What hides behind the mountains…” — examine the <b>painting</b>.';
+  else if(!S.safeOpen) h='“Time froze the moment I left.” The <b>clock</b> remembers the hour — four digits.';
+  else if(!S.drawerOpen) h='The brass key opens the <b>desk drawer</b>.';
+  else if(!S.shelfOpen) h='Read the <b>torn page</b> in your satchel, then pull the shelf books in its order.';
+  else if(!S.iron) h='The compartment behind the books holds the way out.';
+  else h='The <b>iron key</b>, the door. Dawn is waiting.';
+  msg('💡 '+h);
+}
+$('hintbtn').addEventListener('click',hint);
+function toggleMute(){ S.muted=!S.muted; $('mutebtn').textContent='Sound: '+(S.muted?'off':'on')+' (M)'; }
+$('mutebtn').addEventListener('click',toggleMute);
+$('restartbtn').addEventListener('click',()=>location.search='');
+$('againbtn').addEventListener('click',()=>location.search='');
+
+function win(){
+  S.won=true; sGood(); setTimeout(sGood,350);
+  $('doorOpenArt').style.display=''; $('doorArt').style.opacity=.25;
+  const secs=Math.round(S.elapsed);
+  const stars=1+(S.hints<=1?1:0)+(S.coins.size===3?1:0);
+  $('stars').textContent='★'.repeat(stars)+'☆'.repeat(3-stars);
+  $('winstats').innerHTML='Escaped in <b>'+fmt(secs)+'</b> · '+S.moves+' moves · '+
+    S.hints+' hint'+(S.hints===1?'':'s')+' · '+S.coins.size+'/3 moon coins';
+  $('winline').textContent=S.coins.size===3
+    ? 'You pocket the last moon coin and step into the dawn. E. would be proud — or furious.'
+    : 'The iron key turns, the door sighs open, and dawn pours in. Somewhere behind you, a clock ticks once.';
+  msg('The iron key turns. <b>You are free.</b>');
+  setTimeout(()=>openOv('ov-win'),900);
+}
+function start(){ if(S.started) return; S.started=true; S.t0=Date.now(); openOv(null); sClick();
+  msg('You wake at a stranger\'s desk. A <b>letter</b> waits under the lamp, and the door is locked.'); }
+$('startbtn').addEventListener('click',start);
+
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape') openOv(S.started?null:'ov-title');
+  else if(e.key==='Enter'&&!S.started) start();
+  else if(e.key.toLowerCase()==='h') hint();
+  else if(e.key.toLowerCase()==='m') toggleMute();
+  else if($('ov-safe').classList.contains('open')&&/^[0-9]$/.test(e.key)) padKey(e.key);
+  else if($('ov-safe').classList.contains('open')&&e.key==='Backspace') padKey('⌫');
+});
+
+/* deterministic states for screenshots + self-test */
+const q=new URLSearchParams(location.search);
+renderInv();
+const shot=q.get('shot');
+if(shot==='room'||shot==='safe'||shot==='books'||shot==='win'){
+  S.started=true; S.t0=Date.now()-754000; S.letter=true; S.paintingMoved=true;
+  $('paintingArt').style.transform='translateX(-190px)'; $('safeArt').style.display='';
+  S.moves=14; $('moves').textContent=14;
+  if(shot!=='safe'){ S.safeOpen=true; S.brass=true; S.drawerOpen=true; S.page=true;
+    $('drawerOpenArt').style.display=''; coinSilent('coin1'); coinSilent('coin2'); }
+  renderInv();
+  if(shot==='room') msg('The brass key turned. Inside the drawer: a <b>torn page</b> — “the desk remembers the shelf.”');
+  if(shot==='safe'){ msg('Behind the painting: a <b>wall safe</b>. Four digits…'); openOv('ov-safe');
+    S.code='11'; $('codedisp').textContent='11··'; }
+  if(shot==='books'){ msg('Four volumes stand proud of the rest. The torn page knows their order.');
+    openOv('ov-shelf'); pullBookSilent('crimson'); pullBookSilent('gold'); }
+  if(shot==='win'){ S.shelfOpen=true; S.iron=true; coinSilent('coin3'); renderInv();
+    S.elapsed=754; S.hints=1; S.moves=23; $('moves').textContent=23; win(); openOv('ov-win'); }
+} else {
+  openOv('ov-title');
+}
+function coinSilent(id){ S.coins.add(id); $(id).style.display='none'; }
+function pullBookSilent(id){ S.pullSeq.push(id); $('bk-'+id).classList.add('pulled');
+  $('shelfmsg').textContent='A soft click behind the shelf… ('+S.pullSeq.length+' of 4)'; }
+
+if(q.get('autotest')){
+  const log=[];
+  const step=(name,fn,check)=>{ fn(); log.push(name+':'+(check()?'ok':'FAIL')); };
+  S.started=true; S.t0=Date.now();
+  step('letter',()=>actions.letter(),()=>S.letter);
+  step('clock',()=>actions.clock(),()=>$('msg').textContent.includes('11:47'));
+  step('painting',()=>actions.painting(),()=>S.paintingMoved);
+  step('wrongcode',()=>{ '0000'.split('').forEach(padKey); },()=>!S.safeOpen);
+  step('safecode',()=>{ '1147'.split('').forEach(padKey); },()=>S.safeOpen&&S.brass);
+  step('drawer',()=>actions.drawer(),()=>S.drawerOpen&&S.page);
+  step('wrongbook',()=>pullBook('gold'),()=>!S.shelfOpen&&S.pullSeq.length===0);
+  step('books',()=>BOOK_ORDER.forEach(pullBook),()=>S.shelfOpen&&S.iron);
+  step('coins',()=>{actions.coin1();actions.coin2();actions.coin3();},()=>S.coins.size===3);
+  step('door',()=>actions.door(),()=>S.won);
+  const pass=log.every(l=>l.endsWith(':ok'));
+  $('test-result').textContent='AUTOTEST '+(pass?'PASS':'FAIL')+' '+log.join(' ');
+  document.title='AUTOTEST '+(pass?'PASS':'FAIL');
+}
+</script>
+</body>
+</html>
